@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en" manifest="cache.manifest">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Haji Thabit — WebKit Autoloader v[[VERSION_PLACEHOLDER]] ([[BUILD_TIME_PLACEHOLDER]])</title>
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    :root {
+      --bg-dark: #070a10;
+      --card-bg: rgba(15, 23, 42, 0.72);
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --accent-cyan: #00f2fe;
+      --accent-blue: #4facfe;
+      --accent-purple: #a855f7;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(79, 172, 254, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.14) 0%, transparent 45%);
+      color: var(--text-main);
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    /* HUD badge in top-right */
+    #hud {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #7dd3fc;
+      backdrop-filter: blur(8px);
+    }
+
+    /* Main glass card */
+    .main-card {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 500px;
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 24px;
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      box-shadow:
+        0 25px 50px -12px rgba(0, 0, 0, 0.75),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .hero-title {
+      font-size: clamp(1.8rem, 4.5vw, 2.5rem);
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin: 0 0 18px 0;
+      background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-blue) 50%, var(--accent-purple) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 16px rgba(79, 172, 254, 0.3));
+    }
+
+    .image-wrapper {
+      margin-bottom: 20px;
+      border-radius: 16px;
+      padding: 3px;
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.55), rgba(168, 85, 247, 0.55));
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    .hero-image {
+      display: block;
+      max-width: 250px;
+      max-height: 180px;
+      width: auto;
+      height: auto;
+      border-radius: 13px;
+      object-fit: cover;
+    }
+
+    .status-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #7dd3fc;
+      transition: all 0.3s ease;
+    }
+
+    .status-box.done {
+      border-color: rgba(74, 222, 128, 0.6);
+      background: rgba(20, 83, 45, 0.28);
+      color: #4ade80;
+      box-shadow: 0 0 20px rgba(74, 222, 128, 0.2);
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2.5px solid rgba(125, 211, 252, 0.25);
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .status-box.done .spinner {
+      display: none;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* JB Output Box */
+    .terminal-wrapper {
+      width: 100%;
+      margin-top: 20px;
+      background: rgba(5, 8, 15, 0.88);
+      border: 1px solid rgba(79, 172, 254, 0.25);
+      border-radius: 14px;
+      overflow: hidden;
+      text-align: left;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6);
+    }
+
+    .terminal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: rgba(30, 41, 59, 0.55);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .terminal-dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .terminal-dots span {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .terminal-dots span:nth-child(1) { background: #ef4444; }
+    .terminal-dots span:nth-child(2) { background: #f59e0b; }
+    .terminal-dots span:nth-child(3) { background: #10b981; }
+
+    #console {
+      margin: 0;
+      padding: 12px 14px;
+      height: 130px;
+      overflow-y: auto;
+      font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #38bdf8;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    #console::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    #console::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    #console::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+    }
+
+    /* Cache progress bar */
+    .cache-container {
+      width: 100%;
+      margin-top: 16px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cache-container.visible {
+      display: flex;
+    }
+
+    .cache-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-cyan) 0%, var(--accent-blue) 50%, var(--accent-purple) 100%);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .progress-fill.complete {
+      background: linear-gradient(90deg, #22c55e 0%, #4ade80 100%);
+    }
+
+    .progress-fill.error {
+      background: #ef4444;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div id="hud-addr" style="display: none;"></div>
+    <div id="hud-fw">FW --</div>
+  </div>
+
+  <main class="main-card">
+    <h1 class="hero-title">Haji Thabit</h1>
+
+    <div class="image-wrapper">
+      <img src="photo2.jpg" alt="Haji Thabit" class="hero-image">
+    </div>
+
+    <div id="status-box" class="status-box">
+      <div class="spinner"></div>
+      <span id="status-text">Jailbreaking...</span>
+    </div>
+
+    <div class="terminal-wrapper">
+      <div class="terminal-header">
+        <span>Haji Thabit — System Log</span>
+        <div class="terminal-dots">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      </div>
+      <div id="console"></div>
+    </div>
+
+    <div id="cache-container" class="cache-container">
+      <div class="cache-header">
+        <span id="cache-label">Caching offline files...</span>
+        <span id="cache-percent">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./src/wobkot_bootstrap.js"></script>
+  <script src="./vendor/wobkot/src/misc.js"></script>
+  <script src="./vendor/wobkot/src/ps5/impl.js"></script>
+  <script src="./vendor/wobkot/src/userland.js"></script>
+  <script src="./src/wobkot_adapter.js"></script>
+  <script>
+    window.WKAL_PAGE = { version: "[[VERSION_PLACEHOLDER]]", buildTime: "[[BUILD_TIME_PLACEHOLDER]]" };
+    window.LOADER_CONFIG = {
+      ELFLDR_ELF: "shared/[[ELFLDR_FILENAME]]"
+    };
+    window.STANDALONE = {
+      title: "Haji Thabit — WebKit Autoloader v[[VERSION_PLACEHOLDER]] by PLK (built [[BUILD_TIME_PLACEHOLDER]])",
+      modular: true,
+      payloads: [
+        { name: "autoloader.js", url: "payloads/autoloader.js", args: ["[[PAYLOAD_ELF_FILENAME]]"] }
+      ]
+    };
+  </script>
+  <script src="./app.js"></script>
+  <script type="module" src="./src/site.js"></script>
+
+  <script>
+    const consoleEl = document.getElementById('console');
+    const statusBox = document.getElementById('status-box');
+    const statusText = document.getElementById('status-text');
+
+    const observer = new MutationObserver(() => {
+      consoleEl.scrollTop = consoleEl.scrollHeight;
+
+      const log = (consoleEl.textContent || '').toLowerCase();
+      if (
+        log.includes('already jailbroken') ||
+        log.includes('jailbroken') ||
+        log.includes('done') ||
+        log.includes('success') ||
+        log.includes('complete') ||
+        log.includes('payload loaded')
+      ) {
+        statusText.textContent = 'Already jailbroken';
+        statusBox.classList.add('done');
+      }
+    });
+
+    observer.observe(consoleEl, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    // Offline ApplicationCache progress tracking
+    const cacheContainer = document.getElementById('cache-container');
+    const cacheLabel = document.getElementById('cache-label');
+    const cachePercent = document.getElementById('cache-percent');
+    const progressFill = document.getElementById('progress-fill');
+
+    if (window.applicationCache) {
+      const appCache = window.applicationCache;
+
+      appCache.addEventListener('downloading', () => {
+        cacheContainer.classList.add('visible');
+        cacheLabel.textContent = 'Downloading offline cache...';
+        cachePercent.textContent = '0%';
+        progressFill.style.width = '0%';
+      });
+
+      appCache.addEventListener('progress', (e) => {
+        cacheContainer.classList.add('visible');
+        if (e.lengthComputable && e.total > 0) {
+          const pct = Math.round((e.loaded / e.total) * 100);
+          cacheLabel.textContent = `Caching files (${e.loaded}/${e.total})...`;
+          cachePercent.textContent = `${pct}%`;
+          progressFill.style.width = `${pct}%`;
+        } else {
+          cacheLabel.textContent = 'Caching files...';
+        }
+      });
+
+      appCache.addEventListener('cached', () => {
+        cacheContainer.classList.add('visible');
+        cacheLabel.textContent = 'Cached! Ready offline.';
+        cachePercent.textContent = '100%';
+        progressFill.style.width = '100%';
+        progressFill.classList.add('complete');
+      });
+
+      appCache.addEventListener('updateready', () => {
+        cacheContainer.classList.add('visible');
+        cacheLabel.textContent = 'Cache updated! Reload to apply.';
+        cachePercent.textContent = '100%';
+        progressFill.style.width = '100%';
+        progressFill.classList.add('complete');
+      });
+
+      appCache.addEventListener('noupdate', () => {
+        cacheContainer.classList.add('visible');
+        cacheLabel.textContent = 'Offline cache up to date';
+        cachePercent.textContent = '100%';
+        progressFill.style.width = '100%';
+        progressFill.classList.add('complete');
+      });
+
+      appCache.addEventListener('error', () => {
+        cacheContainer.classList.add('visible');
+        cacheLabel.textContent = 'Cache error (check cache.manifest & files)';
+        progressFill.classList.add('error');
+      });
+    }
+  </script>
+</body>
+</html>
